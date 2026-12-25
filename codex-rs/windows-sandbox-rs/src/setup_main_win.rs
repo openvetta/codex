@@ -67,6 +67,7 @@ use windows_sys::Win32::Storage::FileSystem::FILE_GENERIC_WRITE;
 const DENY_ACCESS: i32 = 3;
 
 mod read_acl_mutex;
+mod sandbox_bin_acl;
 mod sandbox_users;
 use read_acl_mutex::acquire_read_acl_mutex;
 use read_acl_mutex::read_acl_mutex_exists;
@@ -329,9 +330,10 @@ fn lock_sandbox_dir(
             std::ptr::null_mut(),
         );
         if res != 0 {
-            return Err(anyhow::anyhow!(
-                "SetNamedSecurityInfoW sandbox dir failed: {res}",
-            ));
+            return Err(
+                anyhow::Error::new(std::io::Error::from_raw_os_error(res as i32))
+                    .context(format!("SetNamedSecurityInfoW sandbox dir failed: {res}")),
+            );
         }
         if !new_dacl.is_null() {
             LocalFree(new_dacl as HLOCAL);
@@ -838,24 +840,33 @@ fn run_setup_full(payload: &Payload, log: &mut File, sbx_dir: &Path) -> Result<(
         }
     }
 
-    lock_sandbox_dir(
-        &sandbox_bin_dir(&payload.codex_home),
+    let bin_dir = sandbox_bin_dir(&payload.codex_home);
+    if let Err(err) = lock_sandbox_dir(
+        &bin_dir,
         &payload.real_user,
         &sandbox_group_sid,
         GRANT_ACCESS,
-        FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
-        FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE,
+        sandbox_bin_acl::SANDBOX_GROUP_ACCESS,
+        sandbox_bin_acl::REAL_USER_ACCESS,
         log,
-    )
-    .map_err(|err| {
-        anyhow::Error::new(SetupFailure::new(
-            SetupErrorCode::HelperSandboxLockFailed,
-            format!(
-                "lock sandbox bin dir {} failed: {err}",
-                sandbox_bin_dir(&payload.codex_home).display()
+    ) {
+        let keep_existing = refresh_only
+            && sandbox_bin_acl::can_keep_existing_acl(&err, &bin_dir, &sandbox_group_sid)
+                .unwrap_or(false);
+        if !keep_existing {
+            return Err(anyhow::Error::new(SetupFailure::new(
+                SetupErrorCode::HelperSandboxLockFailed,
+                format!("lock sandbox bin dir {} failed: {err}", bin_dir.display()),
+            )));
+        }
+        log_line(
+            log,
+            &format!(
+                "cannot reapply ACL on {}: {err}; keeping the existing one, which is sufficient",
+                bin_dir.display()
             ),
-        ))
-    })?;
+        )?;
+    }
 
     if refresh_only {
         log_line(
