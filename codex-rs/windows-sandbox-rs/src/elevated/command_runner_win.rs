@@ -166,7 +166,7 @@ fn read_spawn_request(reader: &mut File) -> Result<SpawnRequest> {
 }
 
 /// Pick an effective CWD, using a junction if the ACL helper is active.
-fn effective_cwd(req_cwd: &Path, log_dir: Option<&Path>) -> PathBuf {
+fn effective_cwd(req_cwd: &Path, sandbox_dir: &Path) -> PathBuf {
     let use_junction = match read_acl_mutex::read_acl_mutex_exists() {
         Ok(exists) => exists,
         Err(err) => {
@@ -174,13 +174,14 @@ fn effective_cwd(req_cwd: &Path, log_dir: Option<&Path>) -> PathBuf {
                 &format!(
                     "junction: failed to probe ACL mutex state: {err}; defaulting to junction cwd"
                 ),
-                log_dir,
+                Some(sandbox_dir),
             );
             true
         }
     };
     if use_junction {
-        cwd_junction::create_cwd_junction(req_cwd, log_dir).unwrap_or_else(|| req_cwd.to_path_buf())
+        cwd_junction::create_cwd_junction(req_cwd, sandbox_dir)
+            .unwrap_or_else(|| req_cwd.to_path_buf())
     } else {
         req_cwd.to_path_buf()
     }
@@ -231,7 +232,7 @@ fn spawn_ipc_process(req: &SpawnRequest) -> Result<IpcSpawnedProcess> {
         }
     }
 
-    let effective_cwd = effective_cwd(&req.cwd, Some(log_dir.as_path()));
+    let effective_cwd = effective_cwd(&req.cwd, log_dir.as_path());
 
     let mut hpc_handle: Option<HANDLE> = None;
     let mut desktop_owner = None;

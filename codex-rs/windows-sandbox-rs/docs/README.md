@@ -48,7 +48,7 @@ Put these three binaries in the same directory:
 - `codex-windows-sandbox-setup.exe`
 - `codex-command-runner.exe`
 
-Runtime state will be created under `CODEX_HOME` (or its default):
+Runtime state will be created under `%USERPROFILE%\.vetta\windows-sandbox` (or `--codex-home`):
 
 - `.sandbox`
 - `.sandbox-bin`

@@ -348,27 +348,6 @@ fn lock_sandbox_dir(
 }
 
 pub fn main() -> Result<()> {
-    let ret = real_main();
-    if let Err(e) = &ret {
-        // Best-effort: log unexpected top-level errors.
-        if let Ok(codex_home) = std::env::var("CODEX_HOME") {
-            let sbx_dir = sandbox_dir(Path::new(&codex_home));
-            let _ = std::fs::create_dir_all(&sbx_dir);
-            let log_path = sbx_dir.join(LOG_FILE_NAME);
-            if let Ok(mut f) = File::options().create(true).append(true).open(&log_path) {
-                let _ = writeln!(
-                    f,
-                    "[{}] top-level error: {}",
-                    chrono::Utc::now().to_rfc3339(),
-                    e
-                );
-            }
-        }
-    }
-    ret
-}
-
-fn real_main() -> Result<()> {
     let mut args = std::env::args().collect::<Vec<_>>();
     if args.len() != 2 {
         return Err(anyhow::Error::new(SetupFailure::new(

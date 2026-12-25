@@ -36,8 +36,10 @@ use windows_sys::Win32::Security::FreeSid;
 use windows_sys::Win32::Security::SECURITY_NT_AUTHORITY;
 
 pub const SETUP_VERSION: u32 = 5;
-pub const OFFLINE_USERNAME: &str = "CodexSandboxOffline";
-pub const ONLINE_USERNAME: &str = "CodexSandboxOnline";
+// Accounts, the group and firewall rules are machine-wide, and provisioning resets the account
+// passwords. Vetta uses its own names so that it never invalidates an installed Codex's sandbox.
+pub const OFFLINE_USERNAME: &str = "VettaSandboxOffline";
+pub const ONLINE_USERNAME: &str = "VettaSandboxOnline";
 const ERROR_CANCELLED: u32 = 1223;
 const SECURITY_BUILTIN_DOMAIN_RID: u32 = 0x0000_0020;
 const DOMAIN_ALIAS_RID_ADMINS: u32 = 0x0000_0220;
@@ -61,6 +63,17 @@ const WINDOWS_PLATFORM_DEFAULT_READ_ROOTS: &[&str] = &[
     r"C:\Program Files (x86)",
     r"C:\ProgramData",
 ];
+
+/// Where the host keeps sandbox state unless `--codex-home` is given. `CODEX_HOME` and `~/.codex`
+/// belong to Codex and are deliberately not consulted. Independent of `VETTA_HOME`, because the
+/// account passwords stored here must match the one set of accounts on the machine.
+pub fn default_state_home() -> Option<PathBuf> {
+    Some(
+        dirs_next::home_dir()?
+            .join(".vetta")
+            .join("windows-sandbox"),
+    )
+}
 
 pub fn sandbox_dir(codex_home: &Path) -> PathBuf {
     codex_home.join(".sandbox")
@@ -951,7 +964,8 @@ fn user_profile_child_name(path: &Path, user_profile: &Path) -> Option<String> {
 fn filter_sensitive_write_roots(mut roots: Vec<PathBuf>, codex_home: &Path) -> Vec<PathBuf> {
     // Never grant capability write access to CODEX_HOME or anything under CODEX_HOME/.sandbox,
     // CODEX_HOME/.sandbox-bin, or CODEX_HOME/.sandbox-secrets. These locations contain sandbox
-    // control/state and helper binaries and must remain tamper-resistant.
+    // control/state and helper binaries and must remain tamper-resistant. A parent directory is
+    // rejected as well: its write ACEs would be inherited by these locations.
     let codex_home_key = canonical_path_key(codex_home);
     let sbx_dir_key = canonical_path_key(&sandbox_dir(codex_home));
     let sbx_dir_prefix = format!("{}/", sbx_dir_key.trim_end_matches('/'));
@@ -962,7 +976,9 @@ fn filter_sensitive_write_roots(mut roots: Vec<PathBuf>, codex_home: &Path) -> V
 
     roots.retain(|root| {
         let key = canonical_path_key(root);
+        let parent_prefix = format!("{}/", key.trim_end_matches('/'));
         key != codex_home_key
+            && !codex_home_key.starts_with(&parent_prefix)
             && key != sbx_dir_key
             && !key.starts_with(&sbx_dir_prefix)
             && key != sbx_bin_dir_key
@@ -975,8 +991,12 @@ fn filter_sensitive_write_roots(mut roots: Vec<PathBuf>, codex_home: &Path) -> V
 
 #[cfg(test)]
 mod tests {
+    use super::OFFLINE_USERNAME;
+    use super::ONLINE_USERNAME;
     use super::WINDOWS_PLATFORM_DEFAULT_READ_ROOTS;
     use super::build_payload_roots;
+    use super::default_state_home;
+    use super::filter_sensitive_write_roots;
     use super::gather_legacy_full_read_roots;
     use super::gather_read_roots;
     use super::loopback_proxy_port_from_url;
@@ -1490,6 +1510,34 @@ mod tests {
             canonical_windows_platform_default_roots()
                 .into_iter()
                 .all(|path| roots.contains(&path))
+        );
+    }
+
+    #[test]
+    fn sandbox_state_and_accounts_are_separate_from_codex() {
+        let state_home = default_state_home().expect("user profile");
+        assert!(state_home.ends_with(r".vetta\windows-sandbox"));
+        for name in [OFFLINE_USERNAME, ONLINE_USERNAME] {
+            assert!(!name.to_lowercase().contains("codex"), "{name}");
+            assert!(
+                name.len() <= 20,
+                "Windows rejects longer account names: {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn write_roots_containing_the_sandbox_state_are_dropped() {
+        let tmp = TempDir::new().expect("tempdir");
+        let vetta = tmp.path().join(".vetta");
+        let state_home = vetta.join("windows-sandbox");
+        let workspace = vetta.join("workspace");
+        fs::create_dir_all(&state_home).expect("create state home");
+        fs::create_dir_all(&workspace).expect("create workspace");
+
+        assert_eq!(
+            filter_sensitive_write_roots(vec![vetta, workspace.clone()], &state_home),
+            vec![workspace]
         );
     }
 }

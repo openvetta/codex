@@ -73,7 +73,7 @@ archive SHA256 before extracting it into `packages/runtime-core/sandbox/bin`.
 
 ## First-run notes
 
-- Runtime state is created under `CODEX_HOME` (or default fallback).
+- Runtime state is created under `%USERPROFILE%\.vetta\windows-sandbox` (or `--codex-home`).
 - Typical runtime folders:
   - `.sandbox`
   - `.sandbox-bin`
@@ -83,7 +83,6 @@ archive SHA256 before extracting it into `packages/runtime-core/sandbox/bin`.
 ## Example packaged usage
 
 ```powershell
-setx CODEX_HOME C:\sandbox-home
-C:\dist\windows-sandbox\codex-windows-sandbox-host.exe --policy workspace-write -- cmd /c "echo OK"
+C:\dist\windows-sandbox\codex-windows-sandbox-host.exe --codex-home C:\sandbox-home --policy workspace-write -- cmd /c "echo OK"
 ```
 

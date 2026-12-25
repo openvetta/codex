@@ -26,7 +26,7 @@ fn allows(dir: &Path, sid: &[u8], mask: u32) -> bool {
     allowed
 }
 
-/// A bin directory without inherited permissions, the way newer Codex versions leave it.
+/// A bin directory without inherited permissions, where nothing else grants `WRITE_DAC`.
 fn locked_bin_dir(temp: &Path) -> std::path::PathBuf {
     let dir = temp.join(".sandbox-bin");
     std::fs::create_dir(&dir).expect("create bin dir");

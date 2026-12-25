@@ -16,16 +16,10 @@ fn junction_name_for_path(path: &Path) -> String {
     format!("{:x}", hasher.finish())
 }
 
-fn junction_root_for_userprofile(userprofile: &str) -> PathBuf {
-    PathBuf::from(userprofile)
-        .join(".codex")
-        .join(".sandbox")
-        .join("cwd")
-}
-
-pub fn create_cwd_junction(requested_cwd: &Path, log_dir: Option<&Path>) -> Option<PathBuf> {
-    let userprofile = std::env::var("USERPROFILE").ok()?;
-    let junction_root = junction_root_for_userprofile(&userprofile);
+/// Creates the junction under `sandbox_dir`, the host's `.sandbox` directory.
+pub fn create_cwd_junction(requested_cwd: &Path, sandbox_dir: &Path) -> Option<PathBuf> {
+    let log_dir = Some(sandbox_dir);
+    let junction_root = sandbox_dir.join("cwd");
     if let Err(err) = std::fs::create_dir_all(&junction_root) {
         log_note(
             &format!(

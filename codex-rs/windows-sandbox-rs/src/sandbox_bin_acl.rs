@@ -1,4 +1,4 @@
-//! ACL policy for `CODEX_HOME/.sandbox-bin`, which Vetta shares with an installed Codex.
+//! ACL policy for the `.sandbox-bin` directory.
 
 use super::resolve_sid;
 use super::sid_bytes_to_psid;
@@ -22,8 +22,8 @@ use windows_sys::Win32::Storage::FileSystem::WRITE_OWNER;
 /// Sandboxed processes may run the helpers here but never change them.
 pub(super) const SANDBOX_GROUP_ACCESS: u32 = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
 
-/// `WRITE_DAC` is what lets the next unelevated refresh reapply this ACL. Newer Codex versions stop
-/// this directory from inheriting permissions, so without it the first refresh locks out the rest.
+/// `WRITE_DAC` is what lets the next unelevated refresh reapply this ACL. When the directory does
+/// not inherit permissions, the first refresh without it would lock out all later ones.
 pub(super) const REAL_USER_ACCESS: u32 =
     FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE | WRITE_DAC;
 

@@ -21,8 +21,8 @@ Payload shape (derived from `setup_main_win.rs`):
 ```json
 {
   "version": 5,
-  "offline_username": "CodexSandboxOffline",
-  "online_username": "CodexSandboxOnline",
+  "offline_username": "VettaSandboxOffline",
+  "online_username": "VettaSandboxOnline",
   "codex_home": "C:\\path\\to\\codex-home",
   "command_cwd": "C:\\path\\to\\cwd",
   "read_roots": ["..."],
@@ -41,7 +41,7 @@ Payload shape (derived from `setup_main_win.rs`):
 - `full`
 - `read-acls-only`
 
-### Files written under `CODEX_HOME`
+### Files written under the state directory (`codex_home`)
 
 - `.sandbox\sandbox.log`
 - `.sandbox\setup_error.json` (on structured setup failure)

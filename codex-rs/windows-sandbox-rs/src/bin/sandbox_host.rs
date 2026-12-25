@@ -95,9 +95,7 @@ Options:
       Base directory that stores sandbox runtime artifacts.
       Default resolution order:
       1) --codex-home
-      2) CODEX_HOME
-      3) %USERPROFILE%\\.codex
-      4) <cwd>\\.codex
+      2) %USERPROFILE%\\.vetta\\windows-sandbox
 
   --timeout-ms <U64>
       Optional timeout in milliseconds. If exceeded, child is terminated.
@@ -300,9 +298,8 @@ Argument parsing notes:
     let cwd = cwd.unwrap_or(std::env::current_dir()?);
     let policy_cwd = policy_cwd.unwrap_or_else(|| cwd.clone());
     let codex_home = codex_home
-        .or_else(|| std::env::var_os("CODEX_HOME").map(PathBuf::from))
-        .or_else(|| dirs_next::home_dir().map(|home| home.join(".codex")))
-        .unwrap_or_else(|| cwd.join(".codex"));
+        .or_else(codex_windows_sandbox::default_state_home)
+        .ok_or_else(|| anyhow::anyhow!("cannot locate the user profile; pass --codex-home"))?;
     let read_roots_override = if read_roots.is_empty() {
         None
     } else {

@@ -56,9 +56,8 @@ Examples:
   - Sandbox runtime state location.
   - Default resolution order:
     1. explicit `--codex-home`
-    2. `CODEX_HOME` env var
-    3. `<home>\.codex`
-    4. `<cwd>\.codex`
+    2. `%USERPROFILE%\.vetta\windows-sandbox`
+  - `CODEX_HOME` and `~/.codex` belong to Codex and are never used.
 - `--timeout-ms <U64>`
   - Optional timeout in milliseconds.
   - If timeout happens, host prints `sandbox command timed out` and exits with `192`.
@@ -162,6 +161,6 @@ Notes:
 
 - `unknown argument ...`: make sure command args are after `--`.
 - `missing command. Use -- <COMMAND> [ARGS...]`: you forgot command separator.
-- Setup-related failures are written under `CODEX_HOME\.sandbox`:
+- Setup-related failures are written under `%USERPROFILE%\.vetta\windows-sandbox\.sandbox`:
   - `sandbox.log`
   - `setup_error.json` (when setup fails)
